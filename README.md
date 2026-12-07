@@ -55,7 +55,23 @@ After deployment over HTTPS, install the PWA using the browser's Install App / A
 
 ## Docker and database
 
-The PostgreSQL schema is \`backend/schema.sql\`. Run Docker Compose after configuring the private \`.env\` file:
+The PostgreSQL schema is \`backend/schema.sql\`. The API container needs \`JWT_SECRET\`, \`ADMIN_EMAIL\`, and \`ADMIN_PASSWORD\` in addition to the database and device secrets; Docker Compose passes these private values into the API container.
+
+For an **existing database volume**, Docker's initialization scripts do not run again automatically. From the repository folder, apply the updated schema once:
+
+\`\`\`bash
+docker compose exec -T db psql -U qghs_app -d qghs_connect < backend/schema.sql
+\`\`\`
+
+Then restart the API:
+
+\`\`\`bash
+docker compose up -d --build api
+\`\`\`
+
+The schema uses idempotent table and column creation statements for the account fields and parent-child link table.
+
+For a new installation, start Docker Compose after configuring the private \`.env\` file:
 
 \`\`\`bash
 docker compose up -d --build
