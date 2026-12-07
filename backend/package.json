@@ -1,0 +1,22 @@
+{
+  "name": "qghs-connect-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "QGHS CONNECT API for student records and fingerprint attendance events",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0",
+    "express-rate-limit": "^7.5.0",
+    "pg": "^8.13.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
