@@ -1,101 +1,72 @@
 # QGHS CONNECT
 
-QGHS CONNECT is a school attendance and management starter for Quirino General High School. It includes a responsive dashboard, Express API, PostgreSQL schema, and Docker Compose setup.
+QGHS CONNECT is a school management starter for Quirino General High School. It includes a responsive website, installable Progressive Web App (PWA), Express API, PostgreSQL schema, and Docker Compose setup.
 
-## Features in this starter
+## Individual account security
 
-- Admin dashboard and student records
-- Student profile fields: student ID, LRN, grade, section, parent/guardian email, and student ID picture
-- Separate student and parent portal preview screens
-- Attendance history, search, filters, and CSV export
-- Two fingerprint readers; **both readers can record either IN or OUT**
-- Per-student alternating attendance logic on the API, with a 15-second duplicate-scan guard
-- Early-warning attendance-pattern review screen
-- Supportive intervention tracking screen
-- PostgreSQL schema for students, attendance, portal accounts, parent notification preferences, and interventions
-- Docker Compose, API health check, device-token protection, and GitHub Pages workflow
+Every user has an individual email and password. Supported roles: ADMIN, STAFF, STUDENT, PARENT.
 
-## Two fingerprint readers: both IN and OUT
+- Public sign-up is disabled; there is no public registration endpoint.
+- Only an authenticated ADMIN can create accounts or disable accounts.
+- Passwords are hashed with bcrypt (12 rounds); plain-text passwords are not stored.
+- Sign-in issues a signed bearer token that expires after 8 hours.
+- Password changes require the current password and a new password of at least 12 characters.
+- Initial ADMIN is bootstrapped from private server environment variables. No default admin password is embedded in this repository.
+- Student profile API is limited to the linked student's own record. Parent API returns only children explicitly linked in parent_student_links.
+- Staff/admin data routes require authentication and role authorization.
 
-The two readers are identified as `READER-01` and `READER-02`. Neither reader is fixed as an entrance-only or exit-only device. Both send the matched student's sensor-side fingerprint reference to `POST /api/attendance/events`.
+This is a starter, not a fully audited production school information system. Configure HTTPS, password recovery, verified parent-child linking, audit logging, secure session storage, and school-approved provisioning before using real student data.
 
-The API determines the next event for that student:
-- No previous event, or previous event was EXIT → record ENTRANCE.
-- Previous event was ENTRANCE → record EXIT.
-- A repeat scan within 15 seconds is rejected as a duplicate.
+## Initial administrator setup
 
-Example request (requires `x-device-token`):
+1. Copy \`.env.example\` to \`.env\` on the private server.
+2. Set a unique \`ADMIN_EMAIL\` and \`ADMIN_PASSWORD\` (at least 16 characters).
+3. Set a random \`JWT_SECRET\` (at least 32 characters), strong database password, and device token.
+4. Never commit the private \`.env\` file.
+5. Start the API. On first startup it creates the ADMIN account if that email does not exist. It will not overwrite an existing admin password.
 
-```json
-{
-  "device_id": "READER-01",
-  "fingerprint_id": "sensor-template-reference"
-}
-```
-
-The same request can come from `READER-02`; the student's event sequence is shared across both readers. The ESP32 firmware must identify the reader and send its device ID. Keep fingerprint templates on the sensor where feasible; do not upload raw fingerprint images/templates to the cloud.
-
-## Student and parent portals
-
-The current website contains separate student and parent portal preview panels:
-- Student preview looks up a student ID and shows that student's demo profile and attendance.
-- Parent preview looks up the parent/guardian email stored on a student record and shows linked demo students and a notification preference control.
-
-**These are previews, not production-secure logins.** The portal account and notification-preference tables are included in the database schema, but account provisioning, password hashing/login, verified email, access-control enforcement, and actual email delivery still need to be implemented and tested before real student/parent use. Do not expose actual student records through the public GitHub Pages site.
-
-The current ID-picture upload is a browser demo stored in local browser data. For production, use private file storage with access controls; do not store ID photos as public URLs.
-
-## Early warning and interventions
-
-The Early Warning screen currently flags demo attendance patterns (late and absent events) using a simple rule-based score. It is **not yet a trained AI prediction model** and must not be treated as a final judgment about a student. A school staff member must review flags and use supportive, confidential follow-up.
-
-The intervention screen stores demo follow-up entries in the current browser. The database table is ready for a future authenticated intervention API.
-
-## Fingerprint-only attendance
-
-Attendance is recorded exclusively through the two fingerprint readers. There is no QR scanner, QR attendance, or manual attendance entry. Both readers can record either IN or OUT; the API determines the next event from the student's previous valid scan.
-
-## Publish the website with GitHub Pages
-
-The dashboard is hosted at:
-
-`https://kyleee333333.github.io/QGHS-SYSTEM/`
-
-GitHub Pages hosts only the static front end. It does not run the Express API, PostgreSQL, fingerprint enrollment service, or email notification worker.
-
-## Run API + PostgreSQL with Docker
-
-1. Install Docker Desktop.
-2. Copy `.env.example` to `.env`.
-3. Replace the example secrets with long random values. Never commit `.env`.
-4. Run:
-
-```bash
-docker compose up -d --build
-```
-
-5. Check `http://localhost:3000/api/health`.
-6. Stop with `docker compose down`. The named database volume remains. `docker compose down -v` deletes it.
-
-The API binds to localhost by default. Put it behind a properly configured HTTPS reverse proxy before remote use. Do not expose PostgreSQL (5432) or the API port (3000) directly to the public internet.
+Sign in at \`login.html\`. There is no public admin sign-up. Admin creates separate staff, student, and parent accounts through authenticated \`POST /api/accounts\`.
 
 ## API endpoints
 
-- `GET /api/health` — API and database health
-- `GET /api/students` — list student records (currently requires production authentication to be added)
-- `POST /api/students` — add student record
-- `GET /api/attendance?limit=100` — recent attendance events
-- `POST /api/attendance/events` — trusted device event; requires `x-device-token`
+- \`POST /api/auth/login\` — email/password login
+- \`GET /api/auth/me\` — current account
+- \`POST /api/auth/change-password\` — change own password
+- \`POST /api/accounts\` — ADMIN only, create an account
+- \`GET /api/accounts\` — ADMIN only, list accounts (no password hashes)
+- \`PATCH /api/accounts/:id/status\` — ADMIN only, activate/deactivate account
+- \`GET /api/portal/me\` — STUDENT only, own student profile
+- \`GET /api/portal/children\` — PARENT only, linked children
+- \`GET/POST /api/students\` — ADMIN/STAFF only
+- \`GET /api/attendance\` — ADMIN/STAFF only
+- \`POST /api/attendance/events\` — fingerprint device only, requires \`x-device-token\`
 
-## Security and deployment checklist
+Authenticated API calls use \`Authorization: Bearer <token>\`. The browser prototype stores its token in local storage; production should use secure HttpOnly cookies with CSRF protection.
 
-Before real school use, implement and test:
-- Secure staff, student, and parent authentication with role-based access checks on every API route
-- Verified parent-child linking and verified email notification preferences
-- Email service integration and delivery logs
-- Private ID-photo storage and restricted access
-- Staff audit logs, backup/restore testing, retention rules, HTTPS, and least-privilege hosting
-- Secured local fingerprint enrollment service and live fingerprint reader integration
-- Consent/notice and school approval for student data and biometric attendance
+## Website and mobile app
 
-Keep `.env`, database credentials, and device tokens out of Git. Do not use demo records as actual student data. Follow school policy and applicable Philippine data-protection requirements.
+- Landing: \`index.html\`
+- Sign in: \`login.html\`
+- Dashboard: \`dashboard.html\`
+- PWA manifest: \`app.webmanifest\`
+- Offline shell: \`service-worker.js\`
+
+After deployment over HTTPS, install the PWA using the browser's Install App / Add to Home Screen option. This is an installable web app, not a separately compiled native APK. Only the static app shell is cached; login and live data require the API.
+
+## Docker and database
+
+The PostgreSQL schema is \`backend/schema.sql\`. Run Docker Compose after configuring the private \`.env\` file:
+
+\`\`\`bash
+docker compose up -d --build
+\`\`\`
+
+Check \`http://localhost:3000/api/health\`. Keep PostgreSQL private and expose the API only through an HTTPS reverse proxy. GitHub Pages hosts static files only; it does not run Express, PostgreSQL, Docker, fingerprint services, or email delivery.
+
+## Fingerprint and classroom status
+
+The device event route is still a hardware integration placeholder. Classroom-to-reader mapping and the classroom attendance model must be finalized after confirming the actual reader installation. Do not treat demo attendance data as live attendance.
+
+## Privacy checklist
+
+Before real school use, complete security review, HTTPS, secure session storage, account recovery, verified parent-child linking, audit logs, private photo storage, backups, retention rules, school approval, consent/notice, and applicable Philippine data-protection requirements. Keep student and biometric information out of public static files and Git history.
