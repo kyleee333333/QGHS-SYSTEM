@@ -1,0 +1,20 @@
+require("dotenv").config();
+const express=require("express");
+const cors=require("cors");
+const helmet=require("helmet");
+const rateLimit=require("express-rate-limit");
+const {Pool}=require("pg");
+const app=express();
+const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.PGSSL==="true"?{rejectUnauthorized:false}:undefined});
+app.use(helmet());
+app.use(cors({origin:(process.env.CORS_ORIGIN||"").split(",").filter(Boolean)}));
+app.use(express.json({limit:"32kb"}));
+app.use(rateLimit({windowMs:60_000,max:120}));
+app.get("/api/health",async(_req,res)=>{try{await pool.query("SELECT 1");res.json({status:"ok",database:"connected"})}catch(e){res.status(503).json({status:"degraded",database:"unavailable"})}});
+function deviceAuth(req,res,next){const key=req.header("x-device-token");if(!process.env.DEVICE_TOKEN||key!==process.env.DEVICE_TOKEN)return res.status(401).json({error:"Unauthorized device"});next()}
+app.get("/api/students",async(_req,res)=>{try{const r=await pool.query("SELECT student_id,full_name,grade_level,section,fingerprint_ref FROM students ORDER BY full_name");res.json(r.rows)}catch(e){res.status(500).json({error:"Could not load students"})}});
+app.post("/api/students",async(req,res)=>{const {student_id,full_name,grade_level,section}=req.body||{};if(!student_id||!full_name)return res.status(400).json({error:"student_id and full_name are required"});try{const r=await pool.query("INSERT INTO students(student_id,full_name,grade_level,section) VALUES($1,$2,$3,$4) RETURNING student_id,full_name,grade_level,section",[student_id,full_name,grade_level||null,section||null]);res.status(201).json(r.rows[0])}catch(e){res.status(400).json({error:"Student could not be added; check for a duplicate ID"})}});
+app.post("/api/attendance/events",deviceAuth,async(req,res)=>{const {device_id,fingerprint_id,event_type}=req.body||{};if(!device_id||!fingerprint_id||!["ENTRANCE","EXIT"].includes(event_type))return res.status(400).json({error:"Valid device_id, fingerprint_id and event_type are required"});try{const s=await pool.query("SELECT student_id,full_name FROM students WHERE fingerprint_ref=$1",[String(fingerprint_id)]);if(!s.rowCount)return res.status(404).json({error:"Fingerprint reference is not enrolled"});const student=s.rows[0];const r=await pool.query("INSERT INTO attendance_events(student_id,device_id,event_type) VALUES($1,$2,$3) RETURNING id,recorded_at",[student.student_id,device_id,event_type]);res.status(201).json({event_id:r.rows[0].id,student_id:student.student_id,student_name:student.full_name,event_type,recorded_at:r.rows[0].recorded_at})}catch(e){res.status(500).json({error:"Attendance event could not be saved"})}});
+app.get("/api/attendance",async(req,res)=>{const limit=Math.min(Number(req.query.limit)||100,500);try{const r=await pool.query("SELECT a.id,a.student_id,s.full_name,a.device_id,a.event_type,a.recorded_at FROM attendance_events a JOIN students s USING(student_id) ORDER BY a.recorded_at DESC LIMIT $1",[limit]);res.json(r.rows)}catch(e){res.status(500).json({error:"Could not load attendance"})}});
+app.use((err,_req,res,_next)=>{console.error(err);res.status(500).json({error:"Internal server error"})});
+const port=process.env.PORT||3000;app.listen(port,()=>console.log("QGHS CONNECT API listening on "+port));
