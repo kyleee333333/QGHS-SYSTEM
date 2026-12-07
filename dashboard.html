@@ -130,6 +130,7 @@ document.getElementById("todayDate").textContent=new Date().toLocaleDateString(u
   document.getElementById("accountEmail").textContent=u.email;
   document.getElementById("accountRole").textContent=u.role==="ADMIN"?"Administrator":"School Staff";
   document.getElementById("accountAvatar").textContent=(u.email||"U").slice(0,1).toUpperCase();
+  if(u.role==="ADMIN"){const a=document.createElement("a");a.href="accounts.html";a.className="btn small";a.textContent="Manage accounts";document.querySelector(".profile").appendChild(a)}
  }catch(e){localStorage.removeItem("qghs_token");localStorage.removeItem("qghs_user");location.replace("login.html");return}
  document.getElementById("logoutButton").addEventListener("click",()=>{localStorage.removeItem("qghs_token");localStorage.removeItem("qghs_user");location.replace("login.html")});
  if("serviceWorker" in navigator)navigator.serviceWorker.register("service-worker.js").catch(()=>{});
