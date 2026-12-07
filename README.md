@@ -8,7 +8,6 @@ QGHS CONNECT is a school attendance and management starter for Quirino General H
 - Student profile fields: student ID, LRN, grade, section, parent/guardian email, and student ID picture
 - Separate student and parent portal preview screens
 - Attendance history, search, filters, and CSV export
-- QR / student-ID / manual attendance entry interface
 - Two fingerprint readers; **both readers can record either IN or OUT**
 - Per-student alternating attendance logic on the API, with a 15-second duplicate-scan guard
 - Early-warning attendance-pattern review screen
@@ -52,9 +51,9 @@ The Early Warning screen currently flags demo attendance patterns (late and abse
 
 The intervention screen stores demo follow-up entries in the current browser. The database table is ready for a future authenticated intervention API.
 
-## QR, student ID, and manual attendance
+## Fingerprint-only attendance
 
-The attendance screen provides an ID/QR text-entry field and manual event control. A QR scanner can place the encoded student ID into this field. This is a manual/demo path; a camera-based QR reader and server-side authorization are still required for production.
+Attendance is recorded exclusively through the two fingerprint readers. There is no QR scanner, QR attendance, or manual attendance entry. Both readers can record either IN or OUT; the API determines the next event from the student's previous valid scan.
 
 ## Publish the website with GitHub Pages
 
@@ -96,7 +95,7 @@ Before real school use, implement and test:
 - Email service integration and delivery logs
 - Private ID-photo storage and restricted access
 - Staff audit logs, backup/restore testing, retention rules, HTTPS, and least-privilege hosting
-- Real camera QR scanning and the secured local fingerprint enrollment service
+- Secured local fingerprint enrollment service and live fingerprint reader integration
 - Consent/notice and school approval for student data and biometric attendance
 
 Keep `.env`, database credentials, and device tokens out of Git. Do not use demo records as actual student data. Follow school policy and applicable Philippine data-protection requirements.
