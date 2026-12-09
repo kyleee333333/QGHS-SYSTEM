@@ -9,7 +9,7 @@
   "theme_color": "#641322",
   "icons": [
     {
-      "src": "icon.svg",
+      "src": "qghs-logo.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
